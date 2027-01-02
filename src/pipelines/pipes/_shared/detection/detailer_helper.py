@@ -511,7 +511,7 @@ class DetailerHelper:
         """
         regions = []
         for box in boxes:
-            x1, y1, x2, y2 = box.astype(int)
+            x1, y1, x2, y2 = box.astype(int).tolist()
             # Expand bounding box
             pad = self.config["detections"][dtype]["padding"]
             context_pad = int(pad * 1.5)  # more context helps face/hand details

@@ -38,7 +38,7 @@ const { default: McpCeilingSection } = await import('../../src/routes/admin/comp
 const { default: UserApiAccessSection } = await import('../../src/routes/admin/components/apikeys/UserApiAccessSection.svelte');
 const { default: PersonAccessSection } = await import('../../src/routes/admin/components/apikeys/PersonAccessSection.svelte');
 const { CeilingDraft } = await import('../../src/routes/admin/components/apikeys/ceilingDraft.svelte');
-const { makeAdminKey, makeListing, makeTool } = await import('../../src/lib/components/apikeys/fixtures');
+const { makeAdminKey, makeListing, makeTool, NOW } = await import('../../src/lib/components/apikeys/fixtures');
 
 let target: HTMLDivElement;
 let instance: ReturnType<typeof mount> | null = null;
@@ -60,9 +60,11 @@ afterEach(() => {
 	instance = null;
 	target?.remove();
 	document.body.innerHTML = '';
+	vi.useRealTimers();
 });
 
 beforeEach(() => {
+	vi.setSystemTime(NOW);
 	for (const fn of Object.values(hoisted)) fn.mockReset();
 	hoisted.getUsers.mockResolvedValue({
 		success: true,
