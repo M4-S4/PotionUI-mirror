@@ -117,7 +117,7 @@ def _patchify(x: torch.Tensor, patch_size: int = 2) -> torch.Tensor:
     b, c, t, h, w = x.shape
     p = patch_size
     x = x.view(b, c, t, h // p, p, w // p, p)
-    x = x.permute(0, 1, 4, 6, 2, 3, 5).contiguous()
+    x = x.permute(0, 1, 6, 4, 2, 3, 5).contiguous()
     return x.view(b, c * p * p, t, h // p, w // p)
 
 
@@ -129,7 +129,7 @@ def _unpatchify(x: torch.Tensor, patch_size: int = 2) -> torch.Tensor:
     p = patch_size
     c = c_pp // (p * p)
     x = x.view(b, c, p, p, t, h, w)
-    x = x.permute(0, 1, 4, 5, 2, 6, 3).contiguous()
+    x = x.permute(0, 1, 4, 5, 3, 6, 2).contiguous()
     return x.view(b, c, t, h * p, w * p)
 
 

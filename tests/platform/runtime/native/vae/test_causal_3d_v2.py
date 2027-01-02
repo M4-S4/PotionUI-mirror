@@ -61,6 +61,15 @@ def test_patchify_matches_manual_space_to_depth():
     assert torch.equal(p[0, :, 0, 0, 0].sort().values, block.sort().values)
 
 
+def test_patchify_orders_each_block_by_column_then_row():
+    x = torch.arange(4).float().view(1, 1, 1, 2, 2)
+
+    p = _patchify(x, patch_size=2)
+
+    assert p.flatten().tolist() == [0.0, 2.0, 1.0, 3.0]
+    assert torch.equal(_unpatchify(p, patch_size=2), x)
+
+
 def test_encode_image_decode_image_roundtrip_shape():
     module = _build_tiny()
     pixels = torch.rand(1, 3, 32, 32) * 2.0 - 1.0
