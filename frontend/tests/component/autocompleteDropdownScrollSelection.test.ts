@@ -7,6 +7,7 @@ const { flushSync } = await import('svelte');
 
 const ROW_HEIGHT = 48;
 const VIEWPORT_HEIGHT = 200;
+const HEADER_HEIGHT = 76;
 
 let target: HTMLDivElement;
 let component: ReturnType<typeof createClassComponent> | undefined;
@@ -23,10 +24,11 @@ function suggestions(count: number) {
 	}));
 }
 
-function stubLayout(scroller: HTMLElement, rows: HTMLElement[]) {
+function stubLayout(scroller: HTMLElement, rows: HTMLElement[], headerHeight = 0) {
+	Object.defineProperty(scroller, 'offsetTop', { value: headerHeight, configurable: true });
 	Object.defineProperty(scroller, 'clientHeight', { value: VIEWPORT_HEIGHT, configurable: true });
 	rows.forEach((row, i) => {
-		Object.defineProperty(row, 'offsetTop', { value: i * ROW_HEIGHT, configurable: true });
+		Object.defineProperty(row, 'offsetTop', { value: headerHeight + i * ROW_HEIGHT, configurable: true });
 		Object.defineProperty(row, 'offsetHeight', { value: ROW_HEIGHT, configurable: true });
 	});
 }
@@ -137,5 +139,68 @@ describe('AutocompleteDropdown scroll selection', () => {
 
 		expect(scroller!.scrollTop).toBe(0);
 		expect(rows[0].offsetTop).toBeGreaterThanOrEqual(scroller!.scrollTop);
+	});
+
+	function mountPicker(variant: 'segment-composer' | 'default') {
+		target = document.createElement('div');
+		document.body.appendChild(target);
+		component = createClassComponent({
+			component: AutocompleteDropdown as never,
+			target,
+			props: {
+				categories: [],
+				suggestions: suggestions(20),
+				selectedIndex: 0,
+				onSelectCategory: vi.fn(),
+				onSelectValue: vi.fn(),
+				currentPath: 'lighting',
+				contextLabel: 'Phrasebook',
+				parentRef: target,
+				variant
+			}
+		});
+		flushSync();
+		const scroller = document.querySelector<HTMLElement>('[role="listbox"]')!;
+		const rows = Array.from(scroller.querySelectorAll<HTMLElement>('[role="option"]'));
+		stubLayout(scroller, rows, HEADER_HEIGHT);
+		return scroller;
+	}
+
+	function select(index: number) {
+		component!.$set({ selectedIndex: index });
+		flushSync();
+	}
+
+	describe.each(['segment-composer', 'default'] as const)('%s variant below a header', (variant) => {
+		it('keeps the selected row inside the list on every step down and back up', () => {
+			const scroller = mountPicker(variant);
+			const steps = [...Array(20).keys(), ...[...Array(19).keys()].reverse()];
+			for (const index of steps) {
+				select(index);
+				const top = index * ROW_HEIGHT;
+				expect(scroller.scrollTop, `row ${index} top`).toBeLessThanOrEqual(top);
+				expect(scroller.scrollTop + VIEWPORT_HEIGHT, `row ${index} bottom`).toBeGreaterThanOrEqual(top + ROW_HEIGHT);
+			}
+		});
+
+		it('leaves the list where the user scrolled it until the selection moves', () => {
+			const scroller = mountPicker(variant);
+			select(1);
+			scroller.scrollTop = 500;
+			scroller.dispatchEvent(new Event('scroll'));
+			flushSync();
+			expect(scroller.scrollTop).toBe(500);
+
+			select(2);
+			expect(scroller.scrollTop).toBe(2 * ROW_HEIGHT);
+		});
+
+		it('brings the selected row back when the list gets new rows', () => {
+			const scroller = mountPicker(variant);
+			scroller.scrollTop = 500;
+			component!.$set({ suggestions: suggestions(20) });
+			flushSync();
+			expect(scroller.scrollTop).toBe(0);
+		});
 	});
 });

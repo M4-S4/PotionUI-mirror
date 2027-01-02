@@ -169,18 +169,13 @@
 		return cleanPath.length > 0;
 	})() : false;
 
-	// Action to handle selected item ref and scrolling
 	function trackSelectedItem(node: HTMLElement, isSelected: boolean) {
-		if (isSelected) {
-			selectedItemRef = node;
-			scrollSelectedIntoView();
-		}
+		if (isSelected) selectedItemRef = node;
 
 		return {
 			update(newIsSelected: boolean) {
 				if (newIsSelected) {
 					selectedItemRef = node;
-					scrollSelectedIntoView();
 				} else if (selectedItemRef === node) {
 					selectedItemRef = null;
 				}
@@ -193,7 +188,7 @@
 			const item = selectedItemRef;
 			const dropdown = dropdownRef;
 
-			const itemTop = item.offsetTop;
+			const itemTop = item.offsetTop - dropdown.offsetTop;
 			const itemBottom = itemTop + item.offsetHeight;
 			const dropdownTop = dropdown.scrollTop;
 			const dropdownBottom = dropdownTop + dropdown.clientHeight;
@@ -206,9 +201,19 @@
 		}
 	}
 
-	// Scroll selected item into view when selection changes
+	let scrolledFor: { index: number; categories: unknown; suggestions: unknown; list: HTMLElement } | null = null;
+
 	afterUpdate(() => {
-		scrollSelectedIntoView();
+		if (
+			dropdownRef &&
+			(scrolledFor?.index !== selectedIndex ||
+				scrolledFor.categories !== categories ||
+				scrolledFor.suggestions !== suggestions ||
+				scrolledFor.list !== dropdownRef)
+		) {
+			scrolledFor = { index: selectedIndex, categories, suggestions, list: dropdownRef };
+			scrollSelectedIntoView();
+		}
 		updatePreviewPlacement();
 	});
 </script>

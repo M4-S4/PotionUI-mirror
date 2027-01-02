@@ -193,6 +193,7 @@
 	let phrasebookSwitchChipId: string | null = null;
 	const scheduleSuggestions = debounce((path: string) => fetchPhrasebookSuggestions(path), 200);
 	let phrasebookCache = new Map<string, any>();
+	let phrasebookRequest = 0;
 
 	// `$variable` picker state — mirrors the # phrasebook state above, but the
 	// suggestion list is a synchronous filter over `variables` rather than an
@@ -842,6 +843,9 @@
 	}
 
 	async function fetchPhrasebookSuggestions(path: string) {
+		scheduleSuggestions.cancel();
+		const request = ++phrasebookRequest;
+
 		// Check cache first
 		if (phrasebookCache.has(path)) {
 			const cached = phrasebookCache.get(path);
@@ -862,16 +866,18 @@
 					const firstKey = phrasebookCache.keys().next().value;
 					if (firstKey) phrasebookCache.delete(firstKey);
 				}
+				if (request !== phrasebookRequest) return;
 				phrasebookCategories = response.data.child_categories || [];
 				phrasebookSuggestions = response.data.values || [];
 				phrasebookSelectedIndex = 0;
 			}
 		} catch (error) {
 			logger.error('Failed to fetch phrasebook suggestions:', error);
+			if (request !== phrasebookRequest) return;
 			phrasebookCategories = [];
 			phrasebookSuggestions = [];
 		} finally {
-			phrasebookLoading = false;
+			if (request === phrasebookRequest) phrasebookLoading = false;
 		}
 	}
 
@@ -1201,6 +1207,8 @@
 		phrasebookTriggerNode = null;
 		phrasebookTriggerOffset = -1;
 		phrasebookSwitchChipId = null;
+		phrasebookLoading = false;
+		phrasebookRequest++;
 
 		scheduleSuggestions.cancel();
 	}

@@ -328,3 +328,51 @@ describe('InlineChipEditor picker arrow keys wrap around a non-empty list', () =
 		expect(activeRow()).toContain('AND');
 	});
 });
+
+describe('InlineChipEditor phrasebook picker with overlapping searches', () => {
+	const listedRows = () => Array.from(document.querySelectorAll('.picker-row')).map((row) => row.textContent ?? '');
+
+	it('keeps the rows of the path on screen when an older search answers last', async () => {
+		const answers: Record<string, (value: unknown) => void> = {};
+		vi.spyOn(api, 'searchPhrasebook').mockImplementation(((path: string) =>
+			new Promise((resolve) => {
+				answers[path] = (values) => resolve({ success: true, data: { child_categories: [], values } });
+			})) as never);
+		const editor = mountEditor();
+		typeInto(editor, '{}', '#Lo');
+		await vi.advanceTimersByTimeAsync(250);
+		typeInto(editor, '{}', '#Look');
+		await vi.advanceTimersByTimeAsync(250);
+
+		answers.Look([searchHit('v1', 'Look newest')]);
+		await vi.advanceTimersByTimeAsync(0);
+		answers.Lo([searchHit('v2', 'Lo older')]);
+		await vi.advanceTimersByTimeAsync(0);
+		flushSync();
+
+		expect(listedRows()).toHaveLength(1);
+		expect(activeRow()).toContain('Look newest');
+	});
+
+	it('opening a category right after typing is not undone by the search the typing had planned', async () => {
+		const category = { id: 'c1', name: 'look', path: 'look' };
+		vi.spyOn(api, 'searchPhrasebook').mockImplementation((async (path: string) => ({
+			success: true,
+			data:
+				path === 'look.'
+					? { child_categories: [], values: [searchHit('v1', 'inside look')] }
+					: { child_categories: [category], values: [] }
+		})) as never);
+		const editor = mountEditor();
+		typeInto(editor, '{}', '#l');
+		await vi.advanceTimersByTimeAsync(250);
+		flushSync();
+		typeInto(editor, '{}', '#lo');
+		clickRow('look');
+		await vi.advanceTimersByTimeAsync(500);
+		flushSync();
+
+		expect(listedRows()).toHaveLength(1);
+		expect(activeRow()).toContain('inside look');
+	});
+});
